@@ -1,5 +1,11 @@
+import os
 import streamlit as st
 import requests
+
+N8N_WEBHOOK_URL = os.getenv(
+    "N8N_WEBHOOK_URL",
+    "https://darshan-rt25406.app.n8n.cloud/webhook/851de76e-fdc4-4ebb-b3d0-31e5263d10b0",
+)
 
 # -------------------- PAGE CONFIG --------------------
 st.set_page_config(
@@ -119,13 +125,24 @@ if user_message:
 
     # Loading Animation
     with st.spinner("Thinking..."):
-
-        response = requests.post(
-            "https://darshan-rt25406.app.n8n.cloud/webhook/851de76e-fdc4-4ebb-b3d0-31e5263d10b0",
-            json={"message": user_message}
-        )
-
-        ai_response = response.json()[0]["output"]
+        try:
+            response = requests.post(
+                N8N_WEBHOOK_URL,
+                json={"message": user_message},
+                timeout=60,
+            )
+            response.raise_for_status()
+            data = response.json()
+            if isinstance(data, list) and data:
+                ai_response = data[0].get("output", str(data[0]))
+            elif isinstance(data, dict):
+                ai_response = data.get("output", str(data))
+            else:
+                ai_response = str(data)
+        except requests.RequestException as exc:
+            ai_response = f"⚠️ Unable to reach the assistant workflow: {exc}"
+        except ValueError:
+            ai_response = "⚠️ Received an unexpected non-JSON response from the assistant workflow."
 
     # Display Assistant Response
     st.session_state.messages.append(
